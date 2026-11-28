@@ -104,9 +104,7 @@ const adaptarProductoParaBackend = (producto) => {
 
     pesoVolumetrico: Number(producto.pesoVolumetrico),
 
-    categoria: {
-      idCategoria: Number(producto.idCategoria)
-    }
+    idCategoria: Number(producto.idCategoria)
 
   };
 
