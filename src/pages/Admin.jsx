@@ -1,7 +1,6 @@
 
 // src/pages/Admin.jsx
-
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 
 import Button from '../components/atoms/Button';
 import Badge from '../components/atoms/Badge';
@@ -382,7 +381,13 @@ const Admin = () => {
 
         productoGuardado = await actualizarProducto(
           productoEditando.id,
-          form
+          {
+            ...form,
+            enOferta: productoEditando.enOferta === true,
+            precioOferta: productoEditando.enOferta === true
+              ? productoEditando.precioOferta
+              : null
+          }
         );
 
         setProductos(prev =>
