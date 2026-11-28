@@ -178,7 +178,7 @@ const Catalogo = ({ onAddToCart }) => {
       {/* Lista de productos */}
       {!cargando && !error && (
 
-        <div className="row row-cols-1 row-cols-md-3 g-4">
+        <div className="row row-cols-1 row-cols-sm-2 row-cols-lg-4">
 
           {productosFiltrados.length > 0 ? (
 

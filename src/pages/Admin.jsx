@@ -6,6 +6,7 @@ import React, { useState, useEffect } from 'react';
 import Button from '../components/atoms/Button';
 import Badge from '../components/atoms/Badge';
 import FormInput from '../components/molecules/FormInput';
+import { subirImagen } from '../services/imagenService';
 
 import {
   obtenerProductos,
@@ -64,6 +65,10 @@ const Admin = () => {
   // Formulario de productos
   const [form, setForm] = useState(FORMULARIO_INICIAL);
   const [productoEditando, setProductoEditando] = useState(null);
+
+  // Estado de la imagen del producto
+  const [imagenSeleccionada, setImagenSeleccionada] = useState(null);
+  const [vistaPreviaImagen, setVistaPreviaImagen] = useState('');
 
   // Formulario de ofertas
   const [productoOferta, setProductoOferta] = useState(null);
@@ -175,6 +180,37 @@ const Admin = () => {
     setErrorForm('');
 
   };
+
+
+  const handleImagenChange = (e) => {
+    const archivo = e.target.files?.[0];
+
+    if (!archivo) return;
+
+    // Validar que sea una imagen
+    if (!archivo.type.startsWith('image/')) {
+      setErrorForm('Debes seleccionar un archivo de imagen válido.');
+      e.target.value = '';
+      return;
+    }
+
+    // Limitar tamaño a 5 MB
+    if (archivo.size > 5 * 1024 * 1024) {
+      setErrorForm('La imagen no puede superar los 5 MB.');
+      e.target.value = '';
+      return;
+    }
+
+    // Liberar la vista previa anterior antes de crear una nueva
+    if (vistaPreviaImagen.startsWith('blob:')) {
+      URL.revokeObjectURL(vistaPreviaImagen);
+    }
+
+    setImagenSeleccionada(archivo);
+    setVistaPreviaImagen(URL.createObjectURL(archivo));
+    setErrorForm('');
+  };
+
 
 
   // =========================================
@@ -300,8 +336,14 @@ const Admin = () => {
 
   const resetForm = () => {
 
+    if (vistaPreviaImagen.startsWith('blob:')) {
+      URL.revokeObjectURL(vistaPreviaImagen);
+    }
+
     setForm(FORMULARIO_INICIAL);
     setProductoEditando(null);
+    setImagenSeleccionada(null);
+    setVistaPreviaImagen('');
     setErrorForm('');
 
   };
@@ -333,36 +375,51 @@ const Admin = () => {
       setProcesando(true);
       setErrorForm('');
 
+      let productoGuardado;
+      let mensajeExito;
+
       if (editando) {
 
-        const actualizado = await actualizarProducto(
+        productoGuardado = await actualizarProducto(
           productoEditando.id,
           form
         );
 
         setProductos(prev =>
           prev.map(p =>
-            p.id === actualizado.id
-              ? actualizado
+            p.id === productoGuardado.id
+              ? productoGuardado
               : p
           )
         );
 
-        setMensaje('Producto actualizado correctamente.');
+        mensajeExito = 'Producto actualizado correctamente.';
 
       } else {
 
-        const nuevoProducto = await crearProducto(form);
+        productoGuardado = await crearProducto(form);
 
         setProductos(prev => [
           ...prev,
-          nuevoProducto
+          productoGuardado
         ]);
 
-        setMensaje('Producto creado correctamente.');
+        mensajeExito = 'Producto creado correctamente.';
 
       }
 
+      // La imagen se sube después de guardar el producto,
+      // porque el backend necesita su ID para asociarla.
+      if (imagenSeleccionada) {
+        try {
+          await subirImagen(productoGuardado.id, imagenSeleccionada);
+          mensajeExito += ' Fotografía subida correctamente.';
+        } catch (errorImagen) {
+          mensajeExito += ` El producto se guardó, pero no se pudo subir la fotografía: ${obtenerMensajeError(errorImagen)}`;
+        }
+      }
+
+      setMensaje(mensajeExito);
       resetForm();
 
     } catch (error) {
@@ -385,6 +442,12 @@ const Admin = () => {
   const handleEditar = (producto) => {
 
     cerrarFormularioOferta();
+
+    if (vistaPreviaImagen.startsWith('blob:')) {
+      URL.revokeObjectURL(vistaPreviaImagen);
+    }
+    setImagenSeleccionada(null);
+    setVistaPreviaImagen('');
 
     setProductoEditando(producto);
 
@@ -1079,6 +1142,41 @@ const Admin = () => {
                           onChange={handleChange}
                           required
                         />
+
+                        <div className="mb-3">
+                          <label htmlFor="imagenProducto" className="form-label fw-semibold">
+                            Fotografía del producto
+                          </label>
+
+                          <input
+                            key={vistaPreviaImagen || 'sin-imagen'}
+                            id="imagenProducto"
+                            type="file"
+                            className="form-control"
+                            accept="image/*"
+                            onChange={handleImagenChange}
+                          />
+
+                          <small className="text-muted">
+                            Formatos de imagen permitidos. Tamaño máximo: 5 MB.
+                          </small>
+
+                          {vistaPreviaImagen && (
+                            <div className="mt-3 text-center">
+                              <img
+                                src={vistaPreviaImagen}
+                                alt="Vista previa del producto"
+                                className="img-thumbnail"
+                                style={{
+                                  maxWidth: '180px',
+                                  maxHeight: '180px',
+                                  objectFit: 'contain'
+                                }}
+                              />
+                            </div>
+                          )}
+                        </div>
+
 
                         {editando && productoEditando.enOferta && (
 
