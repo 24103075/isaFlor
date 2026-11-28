@@ -64,10 +64,18 @@ const adaptarProducto = (producto) => {
     idCategoria: producto.idCategoria,
     categoria: producto.nombreCategoria,
 
-    // Integración de imágenes pendiente
-    imagen: null
+    // Información de imagenes
+    imagenes: Array.isArray(producto.imagenes)
+      ? producto.imagenes
+      : [],
 
+    imagen: Array.isArray(producto.imagenes) &&
+            producto.imagenes.length > 0
+      ? producto.imagenes[0]
+      : null,
   };
+
+
 
 };
 
