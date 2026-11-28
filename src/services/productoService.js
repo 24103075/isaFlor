@@ -2,20 +2,54 @@
 import api from './api';
 
 
+const normalizarEstadoOferta = (valor) => {
+
+  if (typeof valor === 'boolean') {
+    return valor;
+  }
+
+  if (typeof valor === 'number') {
+    return valor === 1;
+  }
+
+  if (typeof valor === 'string') {
+    const normalizado = valor.trim().toLowerCase();
+    return normalizado === 'true' || normalizado === '1';
+  }
+
+  return false;
+
+};
+
+
+const normalizarPrecioOferta = (valor) => {
+
+  if (
+    valor == null ||
+    (typeof valor === 'string' && valor.trim() === '')
+  ) {
+    return null;
+  }
+
+  const precio = Number(valor);
+
+  return Number.isFinite(precio) ? precio : null;
+
+};
+
+
 // ADAPTAR PRODUCTOS DEL BACKEND AL FRONTEND
 
 const adaptarProducto = (producto) => {
 
   // Obtener los precios del backend
   const precioOriginal = Number(producto.precioProducto);
-
-  const precioOferta = producto.precioOferta != null
-    ? Number(producto.precioOferta)
-    : null;
+  const precioOferta = normalizarPrecioOferta(producto.precioOferta);
+  const enOferta = normalizarEstadoOferta(producto.enOferta);
 
   // Comprobar que la oferta sea válida
-  const enOferta =
-    producto.enOferta === true &&
+  const ofertaValida =
+    enOferta &&
     precioOferta !== null &&
     Number.isFinite(precioOferta) &&
     Number.isFinite(precioOriginal) &&
@@ -23,19 +57,19 @@ const adaptarProducto = (producto) => {
     precioOferta < precioOriginal;
 
   // Determinar el precio final
-  const precioFinal = enOferta
+  const precioFinal = ofertaValida
     ? precioOferta
     : precioOriginal;
 
   // Calcular porcentaje de descuento
-  const porcentajeDescuento = enOferta
+  const porcentajeDescuento = ofertaValida
     ? Math.round(
         ((precioOriginal - precioOferta) / precioOriginal) * 100
       )
     : 0;
 
   // Calcular ahorro por unidad
-  const ahorro = enOferta
+  const ahorro = ofertaValida
     ? precioOriginal - precioOferta
     : 0;
 
@@ -85,6 +119,9 @@ const adaptarProducto = (producto) => {
 
 const adaptarProductoParaBackend = (producto) => {
 
+  const enOferta = normalizarEstadoOferta(producto.enOferta);
+  const precioOferta = normalizarPrecioOferta(producto.precioOferta);
+
   return {
 
     codigoProducto: producto.codigo.trim(),
@@ -104,7 +141,11 @@ const adaptarProductoParaBackend = (producto) => {
 
     pesoVolumetrico: Number(producto.pesoVolumetrico),
 
-    idCategoria: Number(producto.idCategoria)
+    idCategoria: Number(producto.idCategoria),
+
+    enOferta: enOferta,
+
+    precioOferta: enOferta ? precioOferta : null
 
   };
 
