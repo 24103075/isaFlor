@@ -2,6 +2,8 @@
 import api from './api';
 
 
+// NORMALIZAR ESTADO DE OFERTA
+
 const normalizarEstadoOferta = (valor) => {
 
   if (typeof valor === 'boolean') {
@@ -22,6 +24,8 @@ const normalizarEstadoOferta = (valor) => {
 };
 
 
+// NORMALIZAR PRECIO DE OFERTA
+
 const normalizarPrecioOferta = (valor) => {
 
   if (
@@ -34,6 +38,28 @@ const normalizarPrecioOferta = (valor) => {
   const precio = Number(valor);
 
   return Number.isFinite(precio) ? precio : null;
+
+};
+
+
+// NORMALIZAR PESOS OPCIONALES
+
+const normalizarPeso = (valor) => {
+
+  if (
+    valor == null ||
+    (typeof valor === 'string' && valor.trim() === '')
+  ) {
+    return null;
+  }
+
+  const peso = Number(valor);
+
+  if (!Number.isFinite(peso) || peso <= 0) {
+    throw new Error('El peso debe ser mayor a cero.');
+  }
+
+  return peso;
 
 };
 
@@ -73,6 +99,11 @@ const adaptarProducto = (producto) => {
     ? precioOriginal - precioOferta
     : 0;
 
+  // Normalizar imágenes
+  const imagenes = Array.isArray(producto.imagenes)
+    ? producto.imagenes
+    : [];
+
   return {
 
     id: producto.idProducto,
@@ -98,21 +129,16 @@ const adaptarProducto = (producto) => {
     idCategoria: producto.idCategoria,
     categoria: producto.nombreCategoria,
 
-    // Información de imagenes
-    imagenes: Array.isArray(producto.imagenes)
-      ? producto.imagenes
-      : [],
+    // Información de imágenes
+    imagenes: imagenes,
 
-    imagen: Array.isArray(producto.imagenes) &&
-            producto.imagenes.length > 0
-      ? producto.imagenes[0]
-      : null,
+    imagen: imagenes.length > 0
+      ? imagenes[0]
+      : null
+
   };
 
-
-
 };
-
 
 
 // ADAPTAR DATOS DEL FRONTEND AL BACKEND
@@ -121,6 +147,17 @@ const adaptarProductoParaBackend = (producto) => {
 
   const enOferta = normalizarEstadoOferta(producto.enOferta);
   const precioOferta = normalizarPrecioOferta(producto.precioOferta);
+
+  // Validar identificador de categoría
+  const idCategoria = Number(producto.idCategoria);
+
+  if (!Number.isInteger(idCategoria) || idCategoria <= 0) {
+
+    throw new Error(
+      'Debe seleccionar una categoría válida.'
+    );
+
+  }
 
   return {
 
@@ -137,11 +174,12 @@ const adaptarProductoParaBackend = (producto) => {
 
     stockCritico: Number(producto.stockCritico),
 
-    pesoProducto: Number(producto.peso),
+    // Los pesos son opcionales en el backend
+    pesoProducto: normalizarPeso(producto.peso),
 
-    pesoVolumetrico: Number(producto.pesoVolumetrico),
+    pesoVolumetrico: normalizarPeso(producto.pesoVolumetrico),
 
-    idCategoria: Number(producto.idCategoria),
+    idCategoria: idCategoria,
 
     enOferta: enOferta,
 
@@ -150,7 +188,6 @@ const adaptarProductoParaBackend = (producto) => {
   };
 
 };
-
 
 
 // OBTENER TODOS LOS PRODUCTOS
@@ -178,7 +215,6 @@ export const obtenerProductos = async () => {
 };
 
 
-
 // OBTENER PRODUCTO POR ID
 
 export const obtenerProductoPorId = async (id) => {
@@ -190,7 +226,6 @@ export const obtenerProductoPorId = async (id) => {
   return adaptarProducto(respuesta.data);
 
 };
-
 
 
 // OBTENER PRODUCTOS EN OFERTA
@@ -206,15 +241,24 @@ export const obtenerProductosEnOferta = async () => {
 };
 
 
-
 // CREAR PRODUCTO
-
 
 export const crearProducto = async (producto) => {
 
+  // Separar el identificador de categoría
+  // del resto de los datos adaptados
+  const { idCategoria, ...datosAdaptados } =
+    adaptarProductoParaBackend(producto);
+
   const datosProducto = {
 
-    ...adaptarProductoParaBackend(producto),
+    ...datosAdaptados,
+
+    // El endpoint POST recibe una entidad Producto.
+    // Por lo tanto, espera la categoría como objeto.
+    categoria: {
+      idCategoria: idCategoria
+    },
 
     // Crear inicialmente sin oferta
     enOferta: false,
@@ -232,11 +276,12 @@ export const crearProducto = async (producto) => {
 };
 
 
-
 // ACTUALIZAR PRODUCTO
 
 export const actualizarProducto = async (id, producto) => {
 
+  // El endpoint PUT recibe ProductoDTO.
+  // Por lo tanto, utiliza idCategoria directamente.
   const datosProducto =
     adaptarProductoParaBackend(producto);
 
@@ -250,7 +295,6 @@ export const actualizarProducto = async (id, producto) => {
 };
 
 
-
 // ELIMINAR PRODUCTO
 
 export const eliminarProducto = async (id) => {
@@ -262,7 +306,6 @@ export const eliminarProducto = async (id) => {
   return respuesta.data;
 
 };
-
 
 
 // ACTIVAR, MODIFICAR O DESACTIVAR OFERTA
